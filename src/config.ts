@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { createRequire } from "module";
+import { validateAffinePublicUrl } from "./affineLinks.js";
 
 import {
   isRemotePlainHttpUrl,
@@ -55,6 +56,8 @@ export type ServerConfig = {
   authSource: ConfiguredAuthSource;
   authMode: "bearer" | "oauth";
   publicBaseUrl?: string;
+  /** Human-facing AFFiNE origin used for links in tool responses (AFFINE_PUBLIC_URL). */
+  affinePublicUrl?: string;
   oauthIssuerUrl?: string;
   oauthScopes: string[];
   oauthClockSkewSeconds: number;
@@ -405,6 +408,10 @@ export function loadConfig(): ServerConfig {
   const graphqlPath = validateGraphqlPath(env("AFFINE_GRAPHQL_PATH", file, "/graphql")!);
   const graphqlEndpoint = `${baseUrl}${graphqlPath}`;
   const defaultWorkspaceId = env("AFFINE_WORKSPACE_ID", file);
+  const affinePublicUrlRaw = env("AFFINE_PUBLIC_URL", file)?.trim();
+  // Human-facing link origin: validated on its own terms (HTTPS except loopback);
+  // AFFINE_ALLOW_INSECURE_HTTP applies to transport only.
+  const affinePublicUrl = affinePublicUrlRaw ? validateAffinePublicUrl(affinePublicUrlRaw) : undefined;
   const publicBaseUrlRaw = env("AFFINE_MCP_PUBLIC_BASE_URL", file);
   const oauthIssuerUrlRaw = env("AFFINE_OAUTH_ISSUER_URL", file);
   const publicBaseUrl = publicBaseUrlRaw
@@ -440,6 +447,7 @@ export function loadConfig(): ServerConfig {
 
   return {
     baseUrl,
+    affinePublicUrl,
     graphqlEndpoint,
     apiToken,
     cookie,

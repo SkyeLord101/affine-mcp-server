@@ -19,6 +19,8 @@ type GraphQLClientOptions = {
   baseUrl?: string;
   bearer?: string;
   endpoint: string;
+  /** Human-facing AFFiNE origin for links in tool responses (AFFINE_PUBLIC_URL). */
+  linkBaseUrl?: string;
   headers?: Record<string, string>;
 };
 
@@ -115,6 +117,11 @@ export class GraphQLClient {
   /** Browser-facing AFFiNE URL, independent of its configurable GraphQL route. */
   get baseUrl(): string {
     return (this.opts.baseUrl || new URL(this.opts.endpoint).origin).replace(/\/+$/, "");
+  }
+
+  /** Human-facing AFFiNE origin for returned links; undefined when AFFINE_PUBLIC_URL is unset. */
+  get linkBaseUrl(): string | undefined {
+    return this.opts.linkBaseUrl?.trim().replace(/\/+$/, "") || undefined;
   }
 
   /**

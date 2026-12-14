@@ -55,6 +55,7 @@ import { buildMarkdownFrontmatter } from "../markdown/safety.js";
 import type { MarkdownOperation, MarkdownRenderableBlock, TextDelta } from "../markdown/types.js";
 import { addOrganizeLinkToFolder } from "./organize.js";
 import { ALL_TOOLS } from "../toolSurface.js";
+import { affineDocUrl, affineLinkBaseUrl } from "../affineLinks.js";
 import {
   type Bound,
   DEFAULT_NOTE_XYWH,
@@ -1414,11 +1415,6 @@ type DocumentToolDefaults = {
   workspaceId?: string;
   toolSurface?: DocumentToolSurface;
 };
-
-function affineBaseUrl(endpoint: string, configuredBaseUrl?: string): string {
-  const explicitBaseUrl = configuredBaseUrl?.trim() || process.env.AFFINE_BASE_URL?.trim();
-  return (explicitBaseUrl || new URL(endpoint).origin).replace(/\/+$/, "");
-}
 
 function requireWorkspaceRootSnapshot(workspaceId: string, snapshot: { missing?: string }): string {
   if (typeof snapshot.missing !== "string") {
@@ -5701,7 +5697,7 @@ export function registerDocTools(
       const pages = getWorkspacePageEntries(meta);
       const { byId } = getWorkspaceTagOptionMaps(meta);
 
-      const baseUrl = affineBaseUrl(endpoint, gql.baseUrl);
+      const baseUrl = affineLinkBaseUrl(endpoint, gql);
       const filtered = pages
         .map((page) => {
           const rank = getSearchMatchRank(page.title, q, matchMode);
@@ -5719,7 +5715,7 @@ export function registerDocTools(
             tags,
             updatedAt: updatedTimestamp > 0 ? new Date(updatedTimestamp).toISOString() : null,
             updatedTimestamp,
-            url: `${baseUrl}/workspace/${workspaceId}/${page.id}`,
+            url: affineDocUrl(baseUrl, workspaceId, page.id),
             inTrash: page.inTrash,
             rank,
           };
@@ -7762,11 +7758,11 @@ export function registerDocTools(
         }
         if (kids.length) childrenOf.set(page.id, kids);
       }
-      const baseUrl = affineBaseUrl(endpoint, gql.baseUrl);
+      const baseUrl = affineLinkBaseUrl(endpoint, gql);
       const roots = pages.filter(p => !allChildren.has(p.id)).map(p => p.id);
       const buildNode = (id: string, depth: number): any => ({
         docId: id, title: titleById.get(id) ?? "Untitled",
-        url: `${baseUrl}/workspace/${workspaceId}/${id}`,
+        url: affineDocUrl(baseUrl, workspaceId, id),
         inTrash: trashById.get(id) ?? false,
         children: depth < maxDepth ? (childrenOf.get(id) ?? []).map(cid => buildNode(cid, depth + 1)) : [],
       });
@@ -7808,13 +7804,13 @@ export function registerDocTools(
           allChildren.add(pageId);
         }
       }
-      const baseUrl = affineBaseUrl(endpoint, gql.baseUrl);
+      const baseUrl = affineLinkBaseUrl(endpoint, gql);
       const orphans = pages
         .filter(p => !allChildren.has(p.id))
         .map(p => ({
           docId: p.id,
           title: titleById.get(p.id) ?? "Untitled",
-          url: `${baseUrl}/workspace/${workspaceId}/${p.id}`,
+          url: affineDocUrl(baseUrl, workspaceId, p.id),
           inTrash: p.inTrash,
         }));
       return text({ count: orphans.length, orphans });
@@ -7858,7 +7854,7 @@ export function registerDocTools(
         if (seen.has(pageId)) continue;
         seen.add(pageId);
         children.push({ docId: pageId, title: titleById.get(pageId) ?? null,
-          url: `${affineBaseUrl(endpoint, gql.baseUrl)}/workspace/${workspaceId}/${pageId}`,
+          url: affineDocUrl(affineLinkBaseUrl(endpoint, gql), workspaceId, pageId),
           inTrash: trashById.get(pageId) ?? false });
       }
       return text({ docId: parsed.docId, count: children.length, children });
