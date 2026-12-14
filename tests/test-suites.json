@@ -83,6 +83,7 @@
     "test-tool-filtering.mjs": "fast",
     "test-url-safety.mjs": "fast",
     "test-workspace-discovery.mjs": "fast",
+    "test-workspace-tree-cycles.mjs": "fast",
     "test-write-coordinator.mjs": "fast",
     "test-ws-socket-isolation.mjs": "fast"
   },
@@ -133,6 +134,7 @@
       "test-tool-filtering.mjs",
       "test-url-safety.mjs",
       "test-workspace-discovery.mjs",
+      "test-workspace-tree-cycles.mjs",
       "test-write-coordinator.mjs",
       "test-ws-socket-isolation.mjs"
     ],

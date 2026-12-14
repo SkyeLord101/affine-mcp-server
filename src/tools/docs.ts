@@ -7760,13 +7760,32 @@ export function registerDocTools(
         if (kids.length) childrenOf.set(page.id, kids);
       }
       const baseUrl = affineLinkBaseUrl(endpoint, gql);
-      const roots = pages.filter(p => !allChildren.has(p.id)).map(p => p.id);
-      const buildNode = (id: string, depth: number): any => ({
-        docId: id, title: titleById.get(id) ?? "Untitled",
-        url: affineDocUrl(baseUrl, workspaceId, id),
-        inTrash: trashById.get(id) ?? false,
-        children: depth < maxDepth ? (childrenOf.get(id) ?? []).map(cid => buildNode(cid, depth + 1)) : [],
-      });
+      // In a workspace where every doc is linked from some other doc (link
+      // cycles), no doc is parentless; fall back to every page as a root so
+      // the tree is not silently empty.
+      const parentless = pages.filter(p => !allChildren.has(p.id)).map(p => p.id);
+      const roots = parentless.length > 0 ? parentless : pages.map(p => p.id);
+      // "Children" are doc links, and real workspaces contain link cycles —
+      // docs linking themselves or each other. Without a path guard those
+      // cycles multiply the tree at every depth level (one workspace produced
+      // 17k nodes from 3.4k docs at depth 3 and segfaulted the server at
+      // higher depths), so skip any child already on the current path.
+      const path = new Set<string>();
+      const buildNode = (id: string, depth: number): any => {
+        path.add(id);
+        try {
+          return {
+            docId: id, title: titleById.get(id) ?? "Untitled",
+            url: affineDocUrl(baseUrl, workspaceId, id),
+            inTrash: trashById.get(id) ?? false,
+            children: depth < maxDepth
+              ? (childrenOf.get(id) ?? []).filter(cid => !path.has(cid)).map(cid => buildNode(cid, depth + 1))
+              : [],
+          };
+        } finally {
+          path.delete(id);
+        }
+      };
       return text({ workspaceId, totalDocs: pages.length, rootCount: roots.length, tree: roots.map(id => buildNode(id, 0)) });
     } finally { socket.disconnect(); }
   };

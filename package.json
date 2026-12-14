@@ -96,6 +96,7 @@
     "test:affine-public-links": "node tests/test-affine-public-links.mjs",
     "test:ws-socket-isolation": "node tests/test-ws-socket-isolation.mjs",
     "test:doc-dispose": "node tests/test-doc-dispose.mjs",
+    "test:workspace-tree-cycles": "node tests/test-workspace-tree-cycles.mjs",
     "test:url-safety": "node tests/test-url-safety.mjs",
     "test:workspace-discovery": "node tests/test-workspace-discovery.mjs",
     "test:markdown-roundtrip": "node tests/test-markdown-roundtrip.mjs",
