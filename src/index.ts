@@ -114,6 +114,7 @@ if (loginMode === "async" && authSession.requiresLogin) {
 // Startup diagnostics (visible in Claude Code MCP server logs via stderr)
 console.error(`[affine-mcp] Config: ${CONFIG_FILE} (${existsSync(CONFIG_FILE) ? 'found' : 'missing'})`);
 console.error(`[affine-mcp] Endpoint: ${config.graphqlEndpoint}`);
+console.error(`[affine-mcp] Links: ${config.affinePublicUrl ? `${config.affinePublicUrl} (AFFINE_PUBLIC_URL)` : `${config.baseUrl} (AFFINE_BASE_URL; set AFFINE_PUBLIC_URL if people open AFFiNE elsewhere)`}`);
 const authSource = authSession.hasConfiguredAuth ? authSession.source : "not configured";
 console.error(`[affine-mcp] Auth: ${authSource}`);
 if (authSource === "not configured") {
@@ -148,6 +149,7 @@ async function buildServer() {
   const gql = new GraphQLClient({
     endpoint: config.graphqlEndpoint,
     baseUrl: config.baseUrl,
+    linkBaseUrl: config.affinePublicUrl,
     headers: gqlHeaders,
     authProvider: () => authSession.ready(),
   });

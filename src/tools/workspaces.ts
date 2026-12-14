@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { GraphQLClient } from "../graphqlClient.js";
+import { affineLinkBaseUrl, affineWorkspaceUrl } from "../affineLinks.js";
 import * as Y from "yjs";
 import FormData from "form-data";
 import fetch from "node-fetch";
@@ -43,11 +44,6 @@ const DEFAULT_WORKSPACE_TOOL_DEPENDENCIES: WorkspaceToolDependencies = {
 
 const WORKSPACE_CREATE_TIMEOUT_MS = 30_000;
 
-function affineBaseUrl(endpoint: string, configuredBaseUrl?: string): string {
-  const explicitBaseUrl = configuredBaseUrl?.trim() || process.env.AFFINE_BASE_URL?.trim();
-  return (explicitBaseUrl || new URL(endpoint).origin).replace(/\/+$/, "");
-}
-
 function summarizeWorkspace(
   workspace: WorkspaceRecord,
   baseUrl: string,
@@ -60,7 +56,7 @@ function summarizeWorkspace(
     ...workspace,
     name: profile?.name ?? existingName,
     avatar: profile?.avatar ?? existingAvatar,
-    url: `${baseUrl}/workspace/${encodeURIComponent(workspace.id)}`,
+    url: affineWorkspaceUrl(baseUrl, workspace.id),
     profileStatus,
   };
 }
@@ -72,7 +68,7 @@ async function enrichWorkspaceProfiles(
   dependencies: WorkspaceToolDependencies,
 ): Promise<WorkspaceSummary[]> {
   const endpoint = gql.endpoint;
-  const baseUrl = affineBaseUrl(endpoint, gql.baseUrl);
+  const baseUrl = affineLinkBaseUrl(endpoint, gql);
   if (!includeProfile) {
     return workspaces.map(workspace => summarizeWorkspace(workspace, baseUrl, "skipped"));
   }
@@ -376,7 +372,7 @@ export function registerWorkspaceTools(
         
         const workspace = result.data.createWorkspace;
         const wsUrl = wsUrlFromGraphQLEndpoint(endpoint);
-        const baseUrl = affineBaseUrl(endpoint, gql.baseUrl);
+        const baseUrl = affineLinkBaseUrl(endpoint, gql);
 
         try {
           const socket = await connectWorkspaceSocket(wsUrl, cookie, bearer);
@@ -401,7 +397,7 @@ export function registerWorkspaceTools(
             message: "Workspace created; initial document or creator sync failed. No automatic retry is scheduled.",
             requiresManualRepair: true,
             recoveryGuidance: `Workspace ${workspace.id} was created, but initial document or creator synchronization did not complete. Read workspace ${workspace.id} and document ${firstDocId} before any repair because the timed-out write may have persisted. Repair the existing document manually if needed; do not call create_workspace again. No automatic retry is scheduled.`,
-            url: `${baseUrl}/workspace/${workspace.id}`
+            url: affineWorkspaceUrl(baseUrl, workspace.id)
           });
         }
 
@@ -414,7 +410,7 @@ export function registerWorkspaceTools(
           syncStatus: "success",
           status: "success",
           message: "Workspace created successfully",
-          url: `${baseUrl}/workspace/${workspace.id}`
+          url: affineWorkspaceUrl(baseUrl, workspace.id)
         });
         
       } catch (error: any) {

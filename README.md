@@ -97,6 +97,11 @@ docker run -d \
   ghcr.io/dawncr0w/affine-mcp-server:3.10.1
 ```
 
+If the server reaches AFFiNE over a private address (for example a Kubernetes
+Service), set `AFFINE_PUBLIC_URL` to the address people open in a browser, such as
+`https://affine.example.com`. Tool responses then use that address in `url` fields,
+and API traffic still uses `AFFINE_BASE_URL`.
+
 Then point your client at:
 
 ```json

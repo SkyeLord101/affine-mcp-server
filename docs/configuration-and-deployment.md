@@ -72,6 +72,7 @@ changes.
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
 | `AFFINE_BASE_URL` | No | `http://localhost:3010` | Base URL for AFFiNE Cloud or self-hosted AFFiNE; remote destinations must use HTTPS |
+| `AFFINE_PUBLIC_URL` | No | `AFFINE_BASE_URL` | Origin people use to open AFFiNE, used only for `url` fields in tool responses. Set it when the server reaches AFFiNE over a private address (for example a Kubernetes Service). Not the same as `AFFINE_MCP_PUBLIC_BASE_URL`, which is this MCP server's own URL for OAuth |
 | `AFFINE_ALLOW_INSECURE_HTTP` | No | `false` | Explicitly allow a remote plain-HTTP AFFiNE URL on a trusted private network only |
 | `AFFINE_GRAPHQL_PATH` | No | `/graphql` | Override only if your AFFiNE deployment uses a custom GraphQL path |
 | `AFFINE_HEADERS_JSON` | No | none | JSON object of additional string headers sent to AFFiNE; built-in token/cookie auth takes priority |

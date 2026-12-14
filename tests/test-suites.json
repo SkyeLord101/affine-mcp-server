@@ -1,6 +1,7 @@
 {
   "version": 1,
   "classifications": {
+    "test-affine-public-links.mjs": "fast",
     "test-auth-session.mjs": "fast",
     "test-blob-upload-contract.mjs": "fast",
     "test-block-editing.mjs": "integration",
@@ -84,6 +85,7 @@
   },
   "suites": {
     "fast": [
+      "test-affine-public-links.mjs",
       "test-auth-session.mjs",
       "test-blob-upload-contract.mjs",
       "test-cli-commands.mjs",
