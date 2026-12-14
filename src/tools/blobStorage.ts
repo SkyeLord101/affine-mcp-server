@@ -24,7 +24,10 @@ const MULTIPART_MANAGED_HEADERS = new Set([
   "content-type",
   "transfer-encoding",
 ]);
-const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+// Simple char-class pattern only: a grouped quantifier like (?:[...]{4})* overflows
+// V8's regex stack on multi-MB inputs. Length-mod-4 is checked separately, and the
+// decode/re-encode roundtrip in decodeBlobContent enforces canonical padding.
+const BASE64_ALPHABET = /^[A-Za-z0-9+/]*={0,2}$/;
 
 type BlobUploadGraphQLResponse = {
   data?: {
@@ -104,7 +107,7 @@ export function decodeBlobContent(
   }
 
   const normalized = content.replace(/[ \t\r\n\f]/g, "");
-  if (!CANONICAL_BASE64.test(normalized)) {
+  if (normalized.length % 4 !== 0 || !BASE64_ALPHABET.test(normalized)) {
     throw new Error("Blob content is not valid canonical Base64.");
   }
 
