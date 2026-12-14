@@ -89,7 +89,17 @@ export async function connectWorkspaceSocket(wsUrl: string, cookie?: string, bea
       transports: ['websocket'],
       path: '/socket.io/',
       extraHeaders: Object.keys(extraHeaders).length ? extraHeaders : undefined,
-      autoConnect: true
+      autoConnect: true,
+      // Every tool call opens, joins and finally disconnects its own socket, so
+      // connections must never be shared or silently replaced.
+      // - forceNew keeps each call on its own Manager instead of the client's
+      //   per-URL cache.
+      // - reconnection must stay off: the server tracks space:join per
+      //   connection, so a transparently reconnected socket has lost its join
+      //   state and every later emit fails with "You should join in Space ...".
+      //   Failing the call fast beats emitting on a joinless connection.
+      forceNew: true,
+      reconnection: false
     });
     const timeout = setTimeout(() => {
       if (settled) return;
