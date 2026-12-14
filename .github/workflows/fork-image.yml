@@ -50,9 +50,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
@@ -67,7 +64,9 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          # amd64 only: the haligtree nodes are x86 and arm64 under QEMU made the
+          # build take >15 min. Re-add linux/arm64 with a native arm runner if needed.
+          platforms: linux/amd64
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.tag }}
           labels: |
