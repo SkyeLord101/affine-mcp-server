@@ -56,6 +56,7 @@ import type { MarkdownOperation, MarkdownRenderableBlock, TextDelta } from "../m
 import { addOrganizeLinkToFolder } from "./organize.js";
 import { ALL_TOOLS } from "../toolSurface.js";
 import { affineDocUrl, affineLinkBaseUrl } from "../affineLinks.js";
+import { disposeSnapshotDoc } from "../util/disposeDoc.js";
 import {
   type Bound,
   DEFAULT_NOTE_XYWH,
@@ -5067,7 +5068,7 @@ export function registerDocTools(
               && creator.createdBy.trim().length > 0;
           }
         } finally {
-          workspaceDoc.destroy();
+          disposeSnapshotDoc(workspaceDoc);
         }
       }
     } catch {
@@ -6295,7 +6296,7 @@ export function registerDocTools(
           workspaceTags = getStringArray(workspacePage.tagsArray);
         }
         registered = isDocumentRegistered(workspaceDoc, parsed.docId);
-        workspaceDoc.destroy();
+        disposeSnapshotDoc(workspaceDoc);
       }
 
       const snapshot = await loadDoc(socket, workspaceId, parsed.docId);

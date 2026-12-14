@@ -6,6 +6,7 @@ import { documentRevision, isDocumentRegistered } from "./util/documentRevision.
 import { toolError } from "./util/mcp.js";
 import { writeCoordinator, WriteCoordinatorError } from "./util/writeCoordinator.js";
 import { connectWorkspaceSocket, joinWorkspace, loadDoc, wsUrlFromGraphQLEndpoint } from "./ws.js";
+import { disposeSnapshotDoc } from "./util/disposeDoc.js";
 
 type Handler = (args: Record<string, any>, extra: any) => Promise<any>;
 
@@ -35,8 +36,8 @@ async function currentDocumentRevision(gql: GraphQLClient, workspaceId: string, 
     Y.applyUpdate(doc, Buffer.from(snapshot.missing, "base64"));
     return documentRevision(doc, isDocumentRegistered(workspaceDoc, docId));
   } finally {
-    doc.destroy();
-    workspaceDoc.destroy();
+    disposeSnapshotDoc(doc);
+    disposeSnapshotDoc(workspaceDoc);
     socket.disconnect();
   }
 }

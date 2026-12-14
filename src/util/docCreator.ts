@@ -1,6 +1,7 @@
 import type { GraphQLClient } from "../graphqlClient.js";
 import * as Y from "yjs";
 import { loadDoc, pushDocUpdate, type WorkspaceSocket } from "../ws.js";
+import { disposeSnapshotDoc } from "./disposeDoc.js";
 
 export type DocumentCreatorTransport = {
   loadDoc: typeof loadDoc;
@@ -43,7 +44,7 @@ export async function readDocumentCreator(
     const record = propertiesDoc.getMap(docId);
     return { id: record.get("id"), createdBy: record.get("createdBy") };
   } finally {
-    propertiesDoc.destroy();
+    disposeSnapshotDoc(propertiesDoc);
   }
 }
 
@@ -113,7 +114,7 @@ export async function ensureDocumentCreator(
       throw new Error(`Document creator write was not persisted: ${errorMessage(writeError)}`);
     }
   } finally {
-    propertiesDoc.destroy();
+    disposeSnapshotDoc(propertiesDoc);
   }
 }
 

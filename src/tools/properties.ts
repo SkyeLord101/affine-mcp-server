@@ -13,6 +13,7 @@ import {
   loadDoc,
   pushDocUpdate,
 } from "../ws.js";
+import { disposeSnapshotDoc } from "../util/disposeDoc.js";
 
 /**
  * Doc custom properties live in dedicated Yjs sub-docs synced by guid, NOT in
@@ -248,7 +249,7 @@ export function registerPropertyTools(
       }
       return { doc, prevSV: Y.encodeStateVector(doc), existed };
     } catch (error) {
-      doc.destroy();
+      disposeSnapshotDoc(doc);
       throw error;
     }
   }
@@ -295,7 +296,7 @@ export function registerPropertyTools(
         }
       }
     } finally {
-      wsDoc.destroy();
+      disposeSnapshotDoc(wsDoc);
     }
   }
 
@@ -354,7 +355,7 @@ export function registerPropertyTools(
         } catch {
           // An unreadable snapshot cannot confirm a potentially persisted write.
         } finally {
-          confirmedDoc?.destroy();
+          if (confirmedDoc) disposeSnapshotDoc(confirmedDoc);
         }
         if (!confirmed) {
           throw new ToolFailure(
@@ -366,7 +367,7 @@ export function registerPropertyTools(
       }
       return text({ workspaceId, docId: parsed.docId, date, updated });
     } finally {
-      propsDoc?.destroy();
+      if (propsDoc) disposeSnapshotDoc(propsDoc);
       socket.disconnect();
     }
   };
