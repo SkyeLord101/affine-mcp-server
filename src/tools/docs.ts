@@ -107,6 +107,10 @@ export type WorkspaceListDocsConnection = {
   edges: Array<{ cursor: string; node: Record<string, unknown> }>;
 };
 
+// Upper bound on list_workspace_tree output nodes; with spanning-tree
+// expansion a workspace of N docs emits at most N expanded nodes plus leaf
+// references, so this only triggers on extreme link graphs.
+const MAX_TREE_NODES = 20_000;
 const MAX_WORKSPACE_LIST_DOCS_PAGE_SIZE = 200;
 const DEFAULT_WORKSPACE_LIST_DOCS_PAGE_SIZE = 50;
 const MAX_WORKSPACE_LIST_DOCS_OFFSET = 1_000_000;
@@ -7765,33 +7769,46 @@ export function registerDocTools(
       // the tree is not silently empty.
       const parentless = pages.filter(p => !allChildren.has(p.id)).map(p => p.id);
       const roots = parentless.length > 0 ? parentless : pages.map(p => p.id);
-      // "Children" are doc links, and real workspaces contain link cycles —
-      // docs linking themselves or each other. Without a path guard those
-      // cycles multiply the tree at every depth level (one workspace produced
-      // 17k nodes from 3.4k docs at depth 3 and segfaulted the server at
-      // higher depths), so skip any child already on the current path.
-      const path = new Set<string>();
+      // "Children" are doc links, so the graph is a dense DAG with cycles:
+      // docs link themselves, each other, and hub docs are reachable through
+      // many paths. Unguarded recursion multiplied every cycle and every
+      // shared subtree per depth level (one workspace produced 17k nodes from
+      // 3.4k docs at depth 3 and segfaulted the server at depth 4), so build a
+      // spanning tree instead: each doc's children are expanded exactly once,
+      // at its first visit; later occurrences return a leaf marked seen. A
+      // hard node cap bounds the output even on adversarial link graphs.
+      const expanded = new Set<string>();
+      let nodeCount = 0;
+      let truncated = false;
       const buildNode = (id: string, depth: number): any => {
-        path.add(id);
-        try {
-          return {
-            docId: id, title: titleById.get(id) ?? "Untitled",
-            url: affineDocUrl(baseUrl, workspaceId, id),
-            inTrash: trashById.get(id) ?? false,
-            children: depth < maxDepth
-              ? (childrenOf.get(id) ?? []).filter(cid => !path.has(cid)).map(cid => buildNode(cid, depth + 1))
-              : [],
-          };
-        } finally {
-          path.delete(id);
+        nodeCount += 1;
+        const node: any = {
+          docId: id, title: titleById.get(id) ?? "Untitled",
+          url: affineDocUrl(baseUrl, workspaceId, id),
+          inTrash: trashById.get(id) ?? false,
+          children: [] as any[],
+        };
+        if (expanded.has(id)) {
+          node.seen = true; // children already listed at this doc's first occurrence
+          return node;
         }
+        expanded.add(id);
+        if (depth < maxDepth) {
+          for (const cid of childrenOf.get(id) ?? []) {
+            if (cid === id) continue;
+            if (nodeCount >= MAX_TREE_NODES) { truncated = true; break; }
+            node.children.push(buildNode(cid, depth + 1));
+          }
+        }
+        return node;
       };
-      return text({ workspaceId, totalDocs: pages.length, rootCount: roots.length, tree: roots.map(id => buildNode(id, 0)) });
+      const tree = roots.map(id => (nodeCount >= MAX_TREE_NODES ? (truncated = true, null) : buildNode(id, 0))).filter(Boolean);
+      return text({ workspaceId, totalDocs: pages.length, rootCount: roots.length, truncated, tree });
     } finally { socket.disconnect(); }
   };
   server.registerTool("list_workspace_tree", {
     title: "List Workspace Tree",
-    description: "Returns the full document hierarchy as a tree (roots → children → grandchildren). Use depth to limit nesting (default: 3). Note: loads all docs — may be slow on large workspaces. Each node includes an inTrash flag.",
+    description: "Returns the document hierarchy as a spanning tree (roots → children → grandchildren). Each doc's children are listed once, at its first occurrence; later occurrences are leaf references marked seen: true. Use depth to limit nesting (default: 3). truncated: true means the node cap was hit. Note: loads all docs — may be slow on large workspaces. Each node includes an inTrash flag.",
     inputSchema: {
       workspaceId: z.string().optional(),
       depth: BoundedTreeDepth.optional().describe("Max nesting depth to return (default: 3, maximum: 20)."),

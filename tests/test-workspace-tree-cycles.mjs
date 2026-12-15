@@ -139,15 +139,25 @@ try {
   // Cyclic-only workspaces still return a tree (every page as a root).
   assert.equal(tree.rootCount, 3, "fully cyclic workspace must fall back to all pages as roots");
 
+  assert.equal(tree.truncated, false, "small workspace must not hit the node cap");
+
   let nodeCount = 0;
+  const expandedDocs = [];
   walk(tree.tree, (node, ancestors) => {
     nodeCount += 1;
-    assert.ok(
-      !ancestors.includes(node.docId),
-      `doc ${node.docId} appears inside its own subtree (path: ${ancestors.join(" -> ")})`,
-    );
+    if (node.seen) {
+      assert.equal(node.children.length, 0, "a seen reference must be a leaf");
+    } else {
+      assert.ok(
+        !ancestors.includes(node.docId),
+        `doc ${node.docId} expanded inside its own subtree (path: ${ancestors.join(" -> ")})`,
+      );
+      expandedDocs.push(node.docId);
+    }
   });
-  // 3 roots x at most 3 docs per path: the guarded expansion stays tiny.
+  // Spanning tree: every doc's children are expanded exactly once.
+  assert.deepEqual(expandedDocs.slice().sort(), ["A", "B", "C"], "each doc expanded exactly once");
+  // 3 expanded docs + a handful of seen leaf references.
   assert.ok(nodeCount <= 9, `expected a small deduplicated tree, got ${nodeCount} nodes`);
 
   console.log("workspace tree cycles: ok");
