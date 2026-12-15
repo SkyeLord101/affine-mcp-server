@@ -55,7 +55,7 @@ import { buildMarkdownFrontmatter } from "../markdown/safety.js";
 import type { MarkdownOperation, MarkdownRenderableBlock, TextDelta } from "../markdown/types.js";
 import { addOrganizeLinkToFolder } from "./organize.js";
 import { ALL_TOOLS } from "../toolSurface.js";
-import { affineDocUrl, affineLinkBaseUrl } from "../affineLinks.js";
+import { affineDocUrl, affineLinkBaseUrl, affineWorkspaceUrl } from "../affineLinks.js";
 import { disposeSnapshotDoc } from "../util/disposeDoc.js";
 import {
   type Bound,
@@ -7784,7 +7784,6 @@ export function registerDocTools(
         nodeCount += 1;
         const node: any = {
           docId: id, title: titleById.get(id) ?? "Untitled",
-          url: affineDocUrl(baseUrl, workspaceId, id),
           inTrash: trashById.get(id) ?? false,
           children: [] as any[],
         };
@@ -7803,12 +7802,15 @@ export function registerDocTools(
         return node;
       };
       const tree = roots.map(id => (nodeCount >= MAX_TREE_NODES ? (truncated = true, null) : buildNode(id, 0))).filter(Boolean);
-      return text({ workspaceId, totalDocs: pages.length, rootCount: roots.length, truncated, tree });
+      // Per-node URLs were ~40% of the payload on real workspaces; one
+      // template replaces them (substitute {docId}).
+      const urlTemplate = `${affineWorkspaceUrl(baseUrl, workspaceId)}/{docId}`;
+      return text({ workspaceId, totalDocs: pages.length, rootCount: roots.length, truncated, urlTemplate, tree });
     } finally { socket.disconnect(); }
   };
   server.registerTool("list_workspace_tree", {
     title: "List Workspace Tree",
-    description: "Returns the document hierarchy as a spanning tree (roots → children → grandchildren). Each doc's children are listed once, at its first occurrence; later occurrences are leaf references marked seen: true. Use depth to limit nesting (default: 3). truncated: true means the node cap was hit. Note: loads all docs — may be slow on large workspaces. Each node includes an inTrash flag.",
+    description: "Returns the document hierarchy as a spanning tree (roots → children → grandchildren). Each doc's children are listed once, at its first occurrence; later occurrences are leaf references marked seen: true. Use depth to limit nesting (default: 3). truncated: true means the node cap was hit. Nodes carry no url: substitute a node's docId into the top-level urlTemplate. Note: loads all docs — may be slow on large workspaces. Each node includes an inTrash flag.",
     inputSchema: {
       workspaceId: z.string().optional(),
       depth: BoundedTreeDepth.optional().describe("Max nesting depth to return (default: 3, maximum: 20)."),

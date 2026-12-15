@@ -285,7 +285,9 @@ async function testDocToolsUsePublicOrigin() {
       const parentUrl = `${expectedBase}/workspace/${WS_ID}/${parentId}`;
       const childUrl = `${expectedBase}/workspace/${WS_ID}/child%202`;
       assert.deepEqual(search.results.map(r => r.url).sort(), [childUrl, parentUrl].sort(), "search_docs urls");
-      assert.deepEqual(collectUrls(tree.tree).sort(), [childUrl, parentUrl].sort(), "list_workspace_tree urls");
+      // Tree nodes carry no per-node url; one template stands in for all of them.
+      assert.equal(tree.urlTemplate, `${expectedBase}/workspace/${WS_ID}/{docId}`, "list_workspace_tree url template");
+      assert.deepEqual(collectUrls(tree.tree), [], "tree nodes must not carry per-node urls");
       assert.deepEqual(orphans.orphans.map(o => o.url), [parentUrl], "get_orphan_docs urls");
       assert.deepEqual(children.children.map(c => c.url), [childUrl], "list_children urls");
       if (linkBase) {
