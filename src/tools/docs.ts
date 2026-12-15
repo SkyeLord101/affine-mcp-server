@@ -7730,10 +7730,11 @@ export function registerDocTools(
   );
 
   // ─── list_workspace_tree ────────────────────────────────────────────────────
-  const listWorkspaceTreeHandler = async (parsed: { workspaceId?: string; depth?: number }) => {
+  const listWorkspaceTreeHandler = async (parsed: { workspaceId?: string; depth?: number; includeTrash?: boolean }) => {
     const workspaceId = parsed.workspaceId || defaults.workspaceId;
     if (!workspaceId) throw new Error("workspaceId is required.");
     const maxDepth = parsed.depth ?? 3;
+    const includeTrash = parsed.includeTrash ?? false;
     const { endpoint, cookie, bearer } = await getCookieAndEndpoint();
     const wsUrl = wsUrlFromGraphQLEndpoint(endpoint);
     const socket = await connectWorkspaceSocket(wsUrl, cookie, bearer);
@@ -7743,7 +7744,12 @@ export function registerDocTools(
       const workspaceRoot = requireWorkspaceRootSnapshot(workspaceId, wsSnap);
       const wsDoc = new Y.Doc();
       Y.applyUpdate(wsDoc, Buffer.from(workspaceRoot, "base64"));
-      const pages = getWorkspacePageEntries(wsDoc.getMap("meta"));
+      const allPages = getWorkspacePageEntries(wsDoc.getMap("meta"));
+      // Trashed docs are noise in a hierarchy and often cluster at the top of
+      // the output; leave them out unless asked. A doc whose only parent was
+      // trashed becomes a root. Links pointing at trashed docs drop out via
+      // the titleById membership check below.
+      const pages = includeTrash ? allPages : allPages.filter(p => !p.inTrash);
       const titleById = new Map(pages.map(p => [p.id, p.title ?? "Untitled"]));
       const trashById = new Map(pages.map(p => [p.id, p.inTrash]));
       const childrenOf = new Map<string, string[]>();
@@ -7805,15 +7811,24 @@ export function registerDocTools(
       // Per-node URLs were ~40% of the payload on real workspaces; one
       // template replaces them (substitute {docId}).
       const urlTemplate = `${affineWorkspaceUrl(baseUrl, workspaceId)}/{docId}`;
-      return text({ workspaceId, totalDocs: pages.length, rootCount: roots.length, truncated, urlTemplate, tree });
+      return text({
+        workspaceId,
+        totalDocs: pages.length,
+        trashedExcluded: includeTrash ? 0 : allPages.length - pages.length,
+        rootCount: roots.length,
+        truncated,
+        urlTemplate,
+        tree,
+      });
     } finally { socket.disconnect(); }
   };
   server.registerTool("list_workspace_tree", {
     title: "List Workspace Tree",
-    description: "Returns the document hierarchy as a spanning tree (roots → children → grandchildren). Each doc's children are listed once, at its first occurrence; later occurrences are leaf references marked seen: true. Use depth to limit nesting (default: 3). truncated: true means the node cap was hit. Nodes carry no url: substitute a node's docId into the top-level urlTemplate. Note: loads all docs — may be slow on large workspaces. Each node includes an inTrash flag.",
+    description: "Returns the document hierarchy as a spanning tree (roots → children → grandchildren). Each doc's children are listed once, at its first occurrence; later occurrences are leaf references marked seen: true. Use depth to limit nesting (default: 3). Trashed docs are excluded unless includeTrash: true (trashedExcluded reports how many). truncated: true means the node cap was hit. Nodes carry no url: substitute a node's docId into the top-level urlTemplate. Note: loads all docs — may be slow on large workspaces.",
     inputSchema: {
       workspaceId: z.string().optional(),
       depth: BoundedTreeDepth.optional().describe("Max nesting depth to return (default: 3, maximum: 20)."),
+      includeTrash: z.boolean().optional().describe("Include trashed docs in the tree (default: false)."),
     },
   }, listWorkspaceTreeHandler as any);
 

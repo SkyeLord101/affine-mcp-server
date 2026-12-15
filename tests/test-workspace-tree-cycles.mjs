@@ -31,6 +31,7 @@ function encodeWorkspaceRoot(pages) {
     entry.set("id", page.id);
     entry.set("title", page.title);
     entry.set("createDate", 1);
+    if (page.trash) entry.set("trash", true);
     list.push([entry]);
   }
   doc.getMap("meta").set("pages", list);
@@ -115,15 +116,16 @@ function walk(nodes, onNode, ancestors = []) {
   }
 }
 
-// A links to itself, B and C; B and C link back to A. Every doc is some doc's
-// child, so there is no parentless root at all.
+// A links to itself, B, C and the trashed doc T; B and C link back to A.
+// Every live doc is some doc's child, so there is no parentless root at all.
 const snapshots = new Map([
   [WS_ID, encodeWorkspaceRoot([
     { id: "A", title: "Self linker" },
     { id: "B", title: "Cycle partner" },
     { id: "C", title: "Also links A" },
+    { id: "T", title: "Trashed doc", trash: true },
   ])],
-  ["A", encodeDocWithLinks(["A", "B", "C"])],
+  ["A", encodeDocWithLinks(["A", "B", "C", "T"])],
   ["B", encodeDocWithLinks(["A"])],
   ["C", encodeDocWithLinks(["A"])],
 ]);
@@ -155,10 +157,20 @@ try {
       expandedDocs.push(node.docId);
     }
   });
-  // Spanning tree: every doc's children are expanded exactly once.
+  // Spanning tree: every doc's children are expanded exactly once, and the
+  // trashed doc is excluded by default.
   assert.deepEqual(expandedDocs.slice().sort(), ["A", "B", "C"], "each doc expanded exactly once");
+  assert.equal(tree.trashedExcluded, 1, "trashed doc counted as excluded");
   // 3 expanded docs + a handful of seen leaf references.
   assert.ok(nodeCount <= 9, `expected a small deduplicated tree, got ${nodeCount} nodes`);
+
+  // includeTrash: true brings the trashed doc back as A's child.
+  const withTrash = parse(await reg.tools.get("list_workspace_tree")({ workspaceId: WS_ID, depth: 20, includeTrash: true }));
+  assert.equal(withTrash.trashedExcluded, 0);
+  const trashedExpanded = [];
+  walk(withTrash.tree, node => { if (node.docId === "T" && !node.seen) trashedExpanded.push(node); });
+  assert.equal(trashedExpanded.length, 1, "trashed doc expanded once with includeTrash");
+  assert.equal(trashedExpanded[0].inTrash, true, "trashed doc keeps its inTrash flag");
 
   console.log("workspace tree cycles: ok");
 } finally {

@@ -123,7 +123,7 @@ const OUTPUT_SPECS = {
   list_organize_nodes: spec({ workspaceId: "string", storageDocId: "string", nodes: "unknownArray" }),
   list_surface_elements: spec({ docId: "string", exists: "boolean", surfaceBlockId: "nullableString", count: "number", elements: "unknownArray" }),
   list_tags: spec({ workspaceId: "string", totalTags: "number", tags: "unknownArray" }),
-  list_workspace_tree: spec({ workspaceId: "string", totalDocs: "number", rootCount: "number", truncated: "boolean", urlTemplate: "string", tree: "unknownArray" }, true),
+  list_workspace_tree: spec({ workspaceId: "string", totalDocs: "number", trashedExcluded: "number", rootCount: "number", truncated: "boolean", urlTemplate: "string", tree: "unknownArray" }, true),
   list_workspaces: fallible(spec({ items: "workspaceArray", error: "string" }, true, ["items"])),
   move_block: spec({ moved: "boolean", blockId: "string", fromParentId: "nullableString", toParentId: "string", fromIndex: "number", toIndex: "number", block: "object" }),
   move_doc: fallible(receipt({ workspaceId: "string", moved: "boolean", docId: "string", toParentDocId: "string", removedFromParent: "boolean" })),
