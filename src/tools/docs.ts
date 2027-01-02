@@ -6768,6 +6768,45 @@ export function registerDocTools(
     };
   }
 
+  type DocumentReadMetadata = {
+    registered: boolean | null;
+    tagOptionsById: Map<string, WorkspaceTagOption>;
+    workspaceTags?: string[];
+    rootError?: DocumentSnapshotError;
+  };
+
+  async function loadDocumentReadMetadata(
+    socket: Awaited<ReturnType<typeof connectWorkspaceSocket>>,
+    workspaceId: string,
+    docId: string,
+    allowIncompleteRoot: boolean,
+  ): Promise<DocumentReadMetadata> {
+    const workspaceDoc = new Y.Doc();
+    try {
+      const workspace = await loadDoc(socket, workspaceId, workspaceId);
+      try {
+        if (workspace.missing) applyReadableDocumentUpdate(workspaceDoc, workspace.missing, "workspace root");
+      } catch (error) {
+        if (!allowIncompleteRoot || docId === workspaceId ||
+            !(error instanceof DocumentSnapshotError) || error.reason !== "incomplete") {
+          throw error;
+        }
+        return { registered: null, tagOptionsById: new Map(), workspaceTags: [], rootError: error };
+      }
+
+      // Materialize only detached metadata. The workspace snapshot and its
+      // decoded Y.Doc can be collected before loading the target page.
+      const page = workspacePageById(workspaceDoc, docId);
+      return {
+        registered: page !== null,
+        tagOptionsById: getWorkspaceTagOptionMaps(workspaceDoc.getMap("meta")).byId,
+        workspaceTags: page ? getStringArray(getTagArray(page)) : undefined,
+      };
+    } finally {
+      disposeSnapshotDoc(workspaceDoc);
+    }
+  }
+
   async function withDocumentRead<T>(
     workspaceId: string,
     docId: string,
@@ -6782,40 +6821,28 @@ export function registerDocTools(
     const { endpoint, cookie, bearer } = await getCookieAndEndpoint();
     const socket = await connectWorkspaceSocket(wsUrlFromGraphQLEndpoint(endpoint), cookie, bearer);
     const doc = new Y.Doc();
-    const workspaceDoc = new Y.Doc();
     try {
       await joinWorkspace(socket, workspaceId);
-      const workspace = await loadDoc(socket, workspaceId, workspaceId);
-      let rootError: DocumentSnapshotError | undefined;
-      try {
-        if (workspace.missing) applyReadableDocumentUpdate(workspaceDoc, workspace.missing, "workspace root");
-      } catch (error) {
-        if (!allowIncompleteRoot || docId === workspaceId ||
-            !(error instanceof DocumentSnapshotError) || error.reason !== "incomplete") {
-          throw error;
-        }
-        rootError = error;
-      }
+      const metadata = await loadDocumentReadMetadata(socket, workspaceId, docId, allowIncompleteRoot);
       const snapshot = await loadDoc(socket, workspaceId, docId);
       if (snapshot.missing) applyReadableDocumentUpdate(doc, snapshot.missing, "page");
-      if (rootError) {
+      if (metadata.rootError) {
         // Never consume partial metadata or infer a missing page from a failed root.
-        if (!snapshot.missing || !findBlockIdByFlavour(doc.getMap("blocks"), "affine:page")) throw rootError;
+        if (!snapshot.missing || !findBlockIdByFlavour(doc.getMap("blocks"), "affine:page")) throw metadata.rootError;
         return await read({ doc, registered: null, tagOptionsById: new Map(), workspaceTags: [] });
       }
-      const page = workspacePageById(workspaceDoc, docId);
       return await read({
         doc: snapshot.missing ? doc : null,
-        registered: page !== null,
-        tagOptionsById: getWorkspaceTagOptionMaps(workspaceDoc.getMap("meta")).byId,
-        workspaceTags: page ? getStringArray(getTagArray(page)) : undefined,
+        registered: metadata.registered,
+        tagOptionsById: metadata.tagOptionsById,
+        workspaceTags: metadata.workspaceTags,
       });
     } finally {
-      disposeSnapshotDoc(workspaceDoc);
       disposeSnapshotDoc(doc);
       socket.disconnect();
     }
   }
+
 
   /** Read document blocks, plain text and optional markdown. */
   const readDocHandler = async (parsed: { workspaceId?: string; docId: string; includeMarkdown?: boolean; blockIds?: string[] } & ReadOptions) => {
